@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Login — To‑Do{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto">
+  <div class="glass rounded-3xl p-8 shadow-xl">
+    <h1 class="text-2xl font-semibold mb-6">Selamat datang kembali 👋</h1>
+    {% if error %}
+      <div class="mb-4 rounded-lg bg-red-500/20 border border-red-500/40 p-3 text-sm">{{ error }}</div>
+    {% endif %}
+    <form method="post" class="space-y-4">
+      <div>
+        <label class="block mb-1 text-sm text-white/80">Email</label>
+        <input type="email" name="email" required class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 focus:outline-none focus:ring-2 focus:ring-white/50" placeholder="you@example.com" value="{{ values.email or '' }}">
+      </div>
+      <div>
+        <label class="block mb-1 text-sm text-white/80">Password</label>
+        <input type="password" name="password" required class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 focus:outline-none focus:ring-2 focus:ring-white/50" placeholder="••••••••">
+      </div>
+      <button class="w-full py-3 rounded-xl bg-white text-black font-medium hover:opacity-90">Login</button>
+    </form>
+    <p class="mt-4 text-sm text-white/80">Belum punya akun? <a class="underline" href="{{ url_for('register') }}">Daftar</a></p>
+  </div>
+</div>
+{% endblock %}

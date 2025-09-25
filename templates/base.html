@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="id" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}To‑Do App{% endblock %}</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { inter: ['Inter', 'ui-sans-serif', 'system-ui'] },
+          colors: {
+            brand1: '#7c3aed',
+            brand2: '#4f46e5',
+          },
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta name="color-scheme" content="light dark">
+  <style>
+    .glass {
+      backdrop-filter: blur(10px);
+      background: rgba(255,255,255,0.65);
+    }
+    @media (prefers-color-scheme: dark) {
+      .glass { background: rgba(20,20,28,0.55); }
+    }
+  </style>
+</head>
+<body class="h-full bg-gradient-to-br from-brand1 via-brand2 to-purple-700 text-white font-inter min-h-screen">
+  <div class="min-h-screen">
+    <nav class="container mx-auto px-4 py-4 flex items-center justify-between">
+      <a href="/" class="font-semibold tracking-tight">
+        <span class="px-3 py-1 rounded-full bg-white/10">✨</span>
+        <span class="ml-2">To‑Do List</span>
+      </a>
+      <div class="flex gap-2">
+        {% if session.get('user_id') %}
+          <a href="{{ url_for('todos') }}" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20">Dashboard</a>
+          <a href="{{ url_for('logout') }}" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20">Logout</a>
+        {% else %}
+          <a href="{{ url_for('login') }}" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20">Login</a>
+          <a href="{{ url_for('register') }}" class="px-3 py-2 rounded-lg bg-white text-black hover:opacity-90">Register</a>
+        {% endif %}
+      </div>
+    </nav>
+
+    <main class="container mx-auto px-4 py-8">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="container mx-auto px-4 py-10 text-sm text-white/70">
+  <div class="glass rounded-2xl p-6 flex justify-center">
+    <p>Testing Project</p>
+  </div>
+</footer>
+  </div>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

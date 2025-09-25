@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}To-Do List{% endblock %}
+{% block content %}
+<div class="grid md:grid-cols-3 gap-6 items-start">
+  <div class="md:col-span-2">
+    <div class="glass rounded-3xl p-6 shadow-xl text-sm">
+      <div class="flex items-center justify-between mb-4">
+        <h1 class="text-2xl font-semibold">To-Do ✨</h1>
+
+        <!-- FILTER BAR: seragam h-10 & text-sm -->
+        <form method="get" class="flex flex-wrap gap-2 items-center">
+          <!-- Cari -->
+          <input type="text" name="q" value="{{ q }}" placeholder="Cari judul..."
+                 class="h-10 px-3 rounded-xl bg-white/10 border border-white/20
+                        focus:bg-white/20 focus:text-white focus:outline-none
+                        placeholder:text-white/70 focus:ring-2 focus:ring-white/40">
+
+          <!-- Status -->
+          <div class="relative">
+            <select name="status"
+                    class="h-10 px-3 pr-9 rounded-xl bg-white/10 text-white border border-white/20
+                           focus:outline-none focus:ring-2 focus:ring-white/40 appearance-none">
+              <option class="bg-gray-900 text-white" value="all" {% if status=='all' %}selected{% endif %}>Semua</option>
+              <option class="bg-gray-900 text-white" value="active" {% if status=='active' %}selected{% endif %}>Aktif ({{ active_count }})</option>
+              <option class="bg-gray-900 text-white" value="done" {% if status=='done' %}selected{% endif %}>Selesai ({{ done_count }})</option>
+            </select>
+            <svg class="pointer-events-none w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-white/70"
+                 fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </div>
+
+          <!-- Kapan -->
+          <div class="relative">
+            <select name="when"
+                    class="h-10 px-3 pr-9 rounded-xl bg-white/10 text-white border border-white/20
+                           focus:outline-none focus:ring-2 focus:ring-white/40 appearance-none">
+              <option class="bg-gray-900 text-white" value="started" {% if when=='started' %}selected{% endif %}>Berjalan</option>
+              <option class="bg-gray-900 text-white" value="upcoming" {% if when=='upcoming' %}selected{% endif %}>Akan Datang</option>
+              <option class="bg-gray-900 text-white" value="all" {% if when=='all' %}selected{% endif %}>Semua</option>
+            </select>
+            <svg class="pointer-events-none w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-white/70"
+                 fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </div>
+
+          <button class="h-10 px-3 rounded-xl bg-white/10 text-white border border-white/20 hover:bg-white/20">
+            Filter
+          </button>
+        </form>
+      </div>
+
+      <!-- FORM TAMBAH: semua h-12, text-sm, date-range kapsul -->
+      <form method="post" action="{{ url_for('add_todo') }}" enctype="multipart/form-data"
+            class="flex flex-wrap gap-2 mb-4 items-stretch">
+        <!-- Judul -->
+        <input name="title" required placeholder="Apa yang ingin kamu kerjakan?"
+               class="h-12 flex-1 px-4 rounded-xl bg-white/10 border border-white/20
+                      focus:bg-white/20 focus:text-white focus:outline-none
+                      placeholder:text-white/70 focus:ring-2 focus:ring-white/40">
+
+        <!-- Date Range (Mulai — Deadline) -->
+        <div class="h-12 flex items-center gap-2 px-2 rounded-xl bg-white/10 border border-white/20">
+          <input type="date" name="start_date"
+                 class="h-10 bg-transparent text-white focus:outline-none"
+                 value="">
+          <span class="text-white/60">—</span>
+          <input type="date" name="deadline"
+                 class="h-10 bg-transparent text-white focus:outline-none"
+                 value="">
+        </div>
+
+        <!-- Priority -->
+        <div class="relative">
+          <select name="priority"
+                  class="h-12 px-3 pr-9 rounded-xl bg-white/10 text-white border border-white/20
+                         focus:outline-none focus:ring-2 focus:ring-white/40 appearance-none">
+            <option class="bg-gray-900 text-white">Low</option>
+            <option class="bg-gray-900 text-white" selected>Medium</option>
+            <option class="bg-gray-900 text-white">High</option>
+          </select>
+          <svg class="pointer-events-none w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-white/70"
+               fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </div>
+
+        <!-- Upload -->
+        <div class="h-12 flex items-center gap-2">
+          <label for="file-upload"
+                 class="h-12 inline-flex items-center px-3 rounded-xl bg-white/10 border border-white/20
+                        text-white/90 hover:bg-white/20 cursor-pointer">
+            📎 Pilih File
+          </label>
+          <span id="file-name" class="text-xs text-white/70 italic truncate max-w-[12rem]">Belum ada file</span>
+          <input id="file-upload" type="file" name="attachment" class="hidden"
+                 onchange="document.getElementById('file-name').textContent = this.files.length ? this.files[0].name : 'Belum ada file'">
+        </div>
+
+        <button class="h-12 px-4 rounded-xl bg-white/10 text-white border border-white/20 hover:bg-white/20 font-medium">
+          Tambah
+        </button>
+      </form>
+
+      <!-- LIST -->
+      <ul class="space-y-2">
+        {% for item in items %}
+          <li class="flex items-center justify-between bg-white/10 border border-white/10 rounded-2xl p-3">
+            <div class="flex items-center gap-3 flex-wrap">
+              <form method="post" action="{{ url_for('toggle_todo', todo_id=item['id']) }}">
+                <button title="Toggle" class="w-6 h-6 rounded-lg border border-white/30 flex items-center justify-center">
+                  {% if item['is_done'] %}✓{% endif %}
+                </button>
+              </form>
+
+              <div class="text-white/90 {% if item['is_done'] %}line-through opacity-60{% endif %}">
+                {{ item['title'] }}
+              </div>
+
+              <!-- Priority -->
+              <span class="ml-2 px-2 py-1 text-xs rounded-lg
+                {% if item['priority']=='High' %}bg-red-500/70
+                {% elif item['priority']=='Low' %}bg-green-500/70
+                {% else %}bg-yellow-500/70{% endif %}">
+                {{ item['priority'] or 'Medium' }}
+              </span>
+
+              <!-- Dibuat -->
+              <span class="ml-1 px-2 py-1 text-[10px] rounded-lg bg-white/10 border border-white/20">
+                Dibuat: {{ item['created_date'] or '-' }}
+              </span>
+
+              <!-- Mulai -->
+              {% if item['start_date'] %}
+                <span class="ml-1 px-2 py-1 text-[10px] rounded-lg bg-white/10 border border-white/20">
+                  Mulai: {{ item['start_date'] }}
+                </span>
+              {% endif %}
+
+              <!-- Deadline -->
+              {% if item['deadline'] %}
+                <span class="ml-1 px-2 py-1 text-[10px] rounded-lg
+                  {% if item['deadline_status']=='overdue' %} bg-red-600/80
+                  {% elif item['deadline_status']=='today' %} bg-amber-500/80
+                  {% elif item['deadline_status']=='soon' %} bg-amber-400/70
+                  {% else %} bg-blue-500/70 {% endif %}">
+                  Deadline: {{ item['deadline'] }}
+                </span>
+              {% endif %}
+
+              <!-- Lampiran -->
+              {% if item['attachment'] %}
+                <a href="{{ url_for('uploaded_file', filename=item['attachment']) }}"
+                   class="ml-2 text-blue-200 underline text-xs" target="_blank">
+                   📎 {{ item['attachment'] }}
+                </a>
+              {% endif %}
+            </div>
+
+            <form method="post" action="{{ url_for('delete_todo', todo_id=item['id']) }}">
+              <button class="text-white/70 hover:text-white/100 text-xs md:text-sm">Hapus</button>
+            </form>
+          </li>
+        {% else %}
+          <li class="text-white/80">Belum ada tugas. Ayo mulai! 🚀</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <aside class="space-y-6 text-sm">
+    <div class="glass rounded-3xl p-6">
+      <h2 class="font-semibold mb-2">Tips</h2>
+      <ul class="list-disc list-inside text-white/80 space-y-1">
+        <li>Pakai <em>Mulai—Deadline</em> untuk rencana jangka waktu.</li>
+        <li>Filter <em>Berjalan/Akan Datang/Semua</em> untuk fokus.</li>
+        <li>Badge merah: lewat; kuning: segera; biru: aman.</li>
+      </ul>
+    </div>
+
+    <!-- PROGRESS COUNTER -->
+    <div class="glass rounded-3xl p-6">
+      <h2 class="font-semibold mb-2">Progress</h2>
+      {% set total = (active_count or 0) + (done_count or 0) %}
+      {% if total > 0 %}
+        <div class="w-full bg-white/20 rounded-full h-4 overflow-hidden">
+          <div class="bg-white h-4 rounded-full" style="width: {{ (done_count/total*100)|round(0) }}%"></div>
+        </div>
+        <p class="mt-2 text-white/80">
+          {{ done_count }} dari {{ total }} tugas selesai ({{ (done_count/total*100)|round(0) }}%)
+        </p>
+      {% else %}
+        <p class="text-white/80">Belum ada tugas</p>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}
