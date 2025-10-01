@@ -18,7 +18,12 @@
       </div>
       <button class="w-full py-3 rounded-xl bg-white text-black font-medium hover:opacity-90">Login</button>
     </form>
-    <p class="mt-4 text-sm text-white/80">Belum punya akun? <a class="underline" href="{{ url_for('register') }}">Daftar</a></p>
+    <p class="mt-4 text-sm text-white/80">
+  Belum punya akun? <a href="{{ url_for('register') }}" class="underline">Daftar</a>
+   </p>
+    <p class="mt-1 text-sm text-white/80">
+        <a href="{{ url_for('forgot_password') }}" class="underline">Lupa password?</a>
+    </p>
   </div>
 </div>
 {% endblock %}

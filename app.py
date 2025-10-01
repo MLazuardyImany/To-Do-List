@@ -8,12 +8,12 @@ import sqlite3, os, re
 from datetime import datetime, date
 import time
 
+# ====== Paths / Config ======
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
 os.makedirs(INSTANCE_DIR, exist_ok=True)
 DB_PATH = os.path.join(INSTANCE_DIR, "app.db")
 
-# ====== Upload config ======
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 ALLOWED_EXTENSIONS = {
@@ -21,11 +21,11 @@ ALLOWED_EXTENSIONS = {
 }
 
 app = Flask(__name__, instance_path=INSTANCE_DIR)
-app.config['SECRET_KEY'] = os.environ.get("SECRET_KEY", "dev-secret-key-change-me")
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key-change-me")
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB
 
-# ---------- Helpers ----------
+# ====== Helpers ======
 def allowed_file(filename: str) -> bool:
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
@@ -34,7 +34,7 @@ def unique_name(filename: str, user_id: int) -> str:
     ts = int(time.time())
     return f"{user_id}_{ts}_{name}"
 
-# ---------- DB Helpers ----------
+# ====== DB Helpers ======
 def get_db():
     db = getattr(g, "_db", None)
     if db is None:
@@ -71,7 +71,7 @@ def init_db():
         FOREIGN KEY (user_id) REFERENCES users(id)
     );
     """)
-    # ==== Auto-migrate kolom lama ====
+    # ---- Auto-migrate kolom lama ----
     cols = db.execute("PRAGMA table_info(todos)").fetchall()
     col_names = {c["name"] for c in cols}
     if "priority" not in col_names:
@@ -91,14 +91,13 @@ def init_db():
 with app.app_context():
     init_db()
 
-# ---------- Auth Utils ----------
+# ====== Auth Utils ======
 def current_user():
     uid = session.get("user_id")
     if not uid:
         return None
     db = get_db()
-    user = db.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
-    return user
+    return db.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
 
 def login_required(func):
     from functools import wraps
@@ -109,7 +108,7 @@ def login_required(func):
         return func(*args, **kwargs)
     return wrapper
 
-# ---------- Routes: Auth ----------
+# ====== Routes: Auth ======
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
@@ -170,14 +169,14 @@ def home():
         return redirect(url_for("todos"))
     return redirect(url_for("login"))
 
-# ---------- Routes: Todos ----------
+# ====== Routes: Todos ======
 @app.route("/todos", methods=["GET"])
 @login_required
 def todos():
     user = current_user()
     q = request.args.get("q", "").strip()
-    status = request.args.get("status", "all")    # all | active | done
-    when = request.args.get("when", "started")    # started | upcoming | all
+    status = request.args.get("status", "all")      # all | active | done
+    when = request.args.get("when", "started")      # started | upcoming | all
 
     db = get_db()
     base_sql = "SELECT * FROM todos WHERE user_id = ?"
@@ -192,7 +191,7 @@ def todos():
     elif status == "done":
         base_sql += " AND is_done = 1"
 
-    # Filter by start_date
+    # Filter WHEN berdasarkan start_date (pakai waktu UTC sqlite)
     if when == "started":
         base_sql += " AND (start_date IS NULL OR date(start_date) <= date('now'))"
     elif when == "upcoming":
@@ -206,34 +205,41 @@ def todos():
     for r in rows:
         d = dict(r)
         d["created_date"] = (r["created_at"] or "")[:10]
+        d["start_date"] = r["start_date"]
 
-        # deadline status
+        # Hitung status deadline untuk badge
         dl = r["deadline"]
         d["deadline"] = dl
         d["deadline_status"] = "none"
         if dl:
             try:
                 dl_date = date.fromisoformat(dl)
-                if dl_date < today: d["deadline_status"] = "overdue"
-                elif dl_date == today: d["deadline_status"] = "today"
-                elif (dl_date - today).days <= 2: d["deadline_status"] = "soon"
-                else: d["deadline_status"] = "ok"
+                if dl_date < today:
+                    d["deadline_status"] = "overdue"
+                elif dl_date == today:
+                    d["deadline_status"] = "today"
+                elif (dl_date - today).days <= 2:
+                    d["deadline_status"] = "soon"
+                else:
+                    d["deadline_status"] = "ok"
             except Exception:
                 pass
 
-        d["start_date"] = r["start_date"]
         items.append(d)
 
     counts = db.execute(
         "SELECT SUM(CASE WHEN is_done = 0 THEN 1 ELSE 0 END) AS active_count, "
-        "SUM(CASE WHEN is_done = 1 THEN 1 ELSE 0 END) AS done_count FROM todos WHERE user_id = ?",
+        "SUM(CASE WHEN is_done = 1 THEN 1 ELSE 0 END) AS done_count "
+        "FROM todos WHERE user_id = ?",
         (user["id"],)
     ).fetchone()
 
-    return render_template("todos.html", items=items, q=q, status=status,
-                           active_count=counts["active_count"] or 0,
-                           done_count=counts["done_count"] or 0,
-                           when=when)
+    return render_template(
+        "todos.html",
+        items=items, q=q, status=status, when=when,
+        active_count=counts["active_count"] or 0,
+        done_count=counts["done_count"] or 0
+    )
 
 @app.route("/todos", methods=["POST"])
 @login_required
@@ -241,11 +247,12 @@ def add_todo():
     user = current_user()
     title = request.form.get("title", "").strip()
 
+    # Priority
     priority = request.form.get("priority", "Medium").strip().title()
     if priority not in ("Low", "Medium", "High"):
         priority = "Medium"
 
-    # Start Date
+    # Start Date (default: hari ini)
     start_date = request.form.get("start_date", "").strip() or date.today().isoformat()
     try:
         _ = date.fromisoformat(start_date)
@@ -282,10 +289,16 @@ def add_todo():
 @login_required
 def toggle_todo(todo_id):
     db = get_db()
-    row = db.execute("SELECT is_done FROM todos WHERE id = ? AND user_id = ?", (todo_id, current_user()["id"])).fetchone()
+    row = db.execute(
+        "SELECT is_done FROM todos WHERE id = ? AND user_id = ?",
+        (todo_id, current_user()["id"])
+    ).fetchone()
     if row:
         new_val = 0 if row["is_done"] else 1
-        db.execute("UPDATE todos SET is_done = ? WHERE id = ? AND user_id = ?", (new_val, todo_id, current_user()["id"]))
+        db.execute(
+            "UPDATE todos SET is_done = ? WHERE id = ? AND user_id = ?",
+            (new_val, todo_id, current_user()["id"])
+        )
         db.commit()
     return redirect(url_for("todos"))
 
@@ -297,7 +310,7 @@ def delete_todo(todo_id):
     db.commit()
     return redirect(url_for("todos"))
 
-# ---- Serve uploads ----
+# ====== Serve Uploads ======
 @app.route("/uploads/<path:filename>")
 @login_required
 def uploaded_file(filename):
@@ -306,5 +319,51 @@ def uploaded_file(filename):
         abort(404)
     return send_from_directory(app.config["UPLOAD_FOLDER"], filename, as_attachment=False)
 
+# ====== Forgot / Reset Password (demo flow tanpa email) ======
+@app.route("/forgot", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        db = get_db()
+        user = db.execute("SELECT id, email FROM users WHERE email = ?", (email,)).fetchone()
+        if user:
+            session["reset_email"] = email
+            return redirect(url_for("reset_password"))
+        else:
+            flash("Email tidak ditemukan.", "error")
+    return render_template("auth_forgot.html")
+
+@app.route("/reset", methods=["GET", "POST"])
+def reset_password():
+    email = session.get("reset_email")
+    if not email:
+        return redirect(url_for("forgot_password"))
+
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm", "")
+
+        errors = []
+        if len(password) < 6:
+            errors.append("Password minimal 6 karakter.")
+        if password != confirm:
+            errors.append("Konfirmasi password tidak sama.")
+
+        if not errors:
+            db = get_db()
+            db.execute(
+                "UPDATE users SET password_hash = ? WHERE email = ?",
+                (generate_password_hash(password), email)
+            )
+            db.commit()
+            session.pop("reset_email", None)
+            flash("Password berhasil direset. Silakan login.", "success")
+            return redirect(url_for("login"))
+
+        return render_template("auth_reset.html", errors=errors, email=email)
+
+    return render_template("auth_reset.html", errors=[], email=email)
+
+# ====== Run ======
 if __name__ == "__main__":
     app.run(debug=True)
